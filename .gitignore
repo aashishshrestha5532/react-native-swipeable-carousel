@@ -1,1 +1,4 @@
 node_modules/
+
+# Build output, created by `npm run build` before publishing
+lib/

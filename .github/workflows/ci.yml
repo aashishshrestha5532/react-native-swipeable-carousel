@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: |
+          corepack enable
+          yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Build
+        run: yarn build
+
+      - name: Check package contents
+        run: |
+          npm pack --dry-run --ignore-scripts --json > pack.json
+          node -e '
+            const files = require("./pack.json")[0].files.map((f) => f.path);
+            const src = require("fs").readdirSync("src", { recursive: true })
+              .filter((f) => /\.tsx?$/.test(f));
+            const missing = [];
+            for (const f of src) {
+              const base = "lib/" + f.replace(/\.tsx?$/, "");
+              for (const ext of [".js", ".d.ts"]) {
+                if (!files.includes(base + ext)) missing.push(base + ext);
+              }
+            }
+            if (missing.length) {
+              console.error("Missing from package:", missing.join(", "));
+              process.exit(1);
+            }
+            console.log(`Package has ${files.length} files, including .js and .d.ts for all ${src.length} source files.`);
+          '
